@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shake Builder</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --bg:       #f7f6f3;
+  --surface:  #ffffff;
+  --border:   #e4e2dd;
+  --border2:  #c8c5be;
+  --text:     #1a1916;
+  --sub:      #7a776f;
+  --dim:      #b5b2aa;
+  --ink:      #3a3835;
+  --toggle-off: #d8d5cf;
+  --toggle-on:  #3a3835;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'IBM Plex Sans', sans-serif;
+}
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* HEADER */
+.header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 20px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.header h1 {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.2px;
+  color: var(--text);
+}
+.header-sub {
+  font-size: 12px;
+  color: var(--dim);
+  font-weight: 300;
+}
+
+/* WRAP */
+.wrap {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 16px 110px;
+}
+
+/* TOTALS */
+.totals-wrap {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: var(--ink);
+  border-top: 1px solid var(--ink);
+  z-index: 90;
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: rgba(255,255,255,0.12);
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+  max-width: 680px;
+  margin: 0 auto;
+  /* left/right border matching the dividers */
+  border-left: 1px solid rgba(255,255,255,0.12);
+  border-right: 1px solid rgba(255,255,255,0.12);
+}
+.macro-cell {
+  background: var(--ink);
+  padding: 16px 8px;
+  text-align: center;
+}
+.macro-num {
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: 500;
+  color: var(--bg);
+  letter-spacing: -2px;
+  line-height: 1;
+}
+.macro-lbl {
+  font-size: 9px;
+  color: rgba(247,246,243,0.4);
+  margin-top: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+/* MACRO BAR */
+.bars-row {
+  display: flex;
+  height: 2px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--border);
+  margin-bottom: 8px;
+}
+.bar-seg { height: 100%; transition: width .5s ease; }
+.bar-seg.prot { background: var(--ink); }
+.bar-seg.carb { background: var(--border2); }
+.bar-seg.fat  { background: var(--sub); }
+.bar-legend {
+  display: flex;
+  gap: 12px;
+  font-size: 10px;
+  color: var(--sub);
+  margin-bottom: 16px;
+  font-family: var(--mono);
+}
+.bar-legend span { display: flex; align-items: center; gap: 4px; }
+.ldot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.lp { background: var(--ink); }
+.lc { background: var(--border2); }
+.lf { background: var(--sub); }
+
+/* SEARCH — inside panel */
+.ing-search-wrap {
+  position: relative;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.ing-search-wrap svg {
+  position: absolute;
+  left: 23px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--dim);
+}
+#search-input {
+  width: 100%;
+  height: 32px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 30px 0 32px;
+  font-size: 12.5px;
+  font-family: var(--sans);
+  color: var(--text);
+  -webkit-appearance: none;
+  transition: border-color .15s;
+}
+#search-input::placeholder { color: var(--dim); }
+#search-input:focus { outline: none; border-color: var(--border2); }
+.search-clear {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--dim);
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 4px;
+  display: none;
+}
+.search-clear.visible { display: block; }
+
+/* LABEL */
+.lbl {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 7px;
+  margin-top: 22px;
+}
+.lbl:first-of-type { margin-top: 0; }
+
+/* PRESETS */
+.presets-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-bottom: 12px;
+}
+@media (max-width: 380px) { .presets-grid { grid-template-columns: repeat(2,1fr); } }
+.preset-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 9px 10px;
+  cursor: pointer;
+  font-family: var(--sans);
+  text-align: left;
+  transition: border-color .15s, background .15s;
+  touch-action: manipulation;
+}
+.preset-btn:hover  { border-color: var(--border2); }
+.preset-btn:active { background: var(--bg); }
+.preset-btn.active {
+  border-color: var(--ink);
+  border-width: 1.5px;
+  background: var(--bg);
+}
+.preset-btn.active .pname { font-weight: 500; color: var(--text); }
+.pname { display: block; font-size: 12px; font-weight: 400; color: var(--ink); }
+.pstat { display: block; font-size: 10px; font-family: var(--mono); color: var(--dim); margin-top: 2px; }
+
+/* ACTIONS */
+.actions {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 22px;
+}
+.btn {
+  padding: 6px 13px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 400;
+  font-family: var(--sans);
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--sub);
+  transition: all .15s;
+  touch-action: manipulation;
+}
+.btn:hover { border-color: var(--border2); color: var(--ink); }
+
+/* CAT TABS */
+.cat-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.cat-tab {
+  padding: 4px 11px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 400;
+  font-family: var(--sans);
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--sub);
+  transition: all .15s;
+  touch-action: manipulation;
+}
+.cat-tab:hover  { border-color: var(--border2); color: var(--ink); }
+.cat-tab.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+.cat-tabs-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cat-tabs-row .cat-tabs { margin-bottom: 0; flex: 1; }
+.filter-used-btn {
+  padding: 4px 11px;
+  border-radius: 4px;
+  border: 1px solid #b8dfc0;
+  font-size: 11px;
+  font-weight: 400;
+  font-family: var(--sans);
+  cursor: pointer;
+  background: #f2faf4;
+  color: #4a8c5c;
+  transition: all .15s;
+  white-space: nowrap;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.filter-used-btn:hover { border-color: #8ec49e; background: #e6f5ea; }
+.filter-used-btn.active {
+  background: #2d6a42;
+  color: #e8f5ec;
+  border-color: #2d6a42;
+}
+.filter-used-btn .fbullet {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+/* ING PANEL */
+.ing-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.col-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px;
+  font-size: 9px;
+  font-family: var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--dim);
+  border-bottom: 1px solid var(--border);
+}
+.ch-name { flex: 1; }
+.ch-kcal { width: 48px; text-align: right; }
+.ch-prot { width: 36px; text-align: right; }
+.ch-tog  { width: 34px; }
+
+.grp-lbl {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--dim);
+  padding: 8px 14px 4px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.ing-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+  transition: opacity .15s;
+}
+.ing-row:last-child { border-bottom: none; }
+.ing-row.off { opacity: 0.35; }
+
+.ing-info { flex: 1; min-width: 0; }
+.ing-name {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ing-amt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+.ing-amt input {
+  width: 46px;
+  height: 22px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--ink);
+  font-size: 11px;
+  font-family: var(--mono);
+  padding: 0 4px;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+.ing-amt input::-webkit-outer-spin-button,
+.ing-amt input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.ing-amt input:focus { outline: none; border-color: var(--ink); }
+.ing-amt input:disabled { opacity: 0.4; pointer-events: none; }
+.ing-unit { font-size: 11px; color: var(--dim); font-weight: 300; }
+
+.ing-stats { display: flex; gap: 6px; flex-shrink: 0; }
+.ing-kcal { font-family: var(--mono); font-size: 11px; color: var(--sub); width: 48px; text-align: right; }
+.ing-prot { font-family: var(--mono); font-size: 11px; color: var(--sub); width: 36px; text-align: right; }
+
+/* TOGGLE */
+.tog {
+  width: 34px; height: 18px;
+  background: var(--toggle-off);
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  position: relative;
+  transition: background .2s;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+.tog.on { background: var(--toggle-on); }
+.tog::after {
+  content: '';
+  position: absolute;
+  width: 12px; height: 12px;
+  background: white;
+  border-radius: 50%;
+  top: 3px; left: 3px;
+  transition: left .2s;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.18);
+}
+.tog.on::after { left: 19px; }
+
+/* BOOSTERS */
+.boosters {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.boost-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  gap: 8px;
+}
+.boost-row:last-child { border-bottom: none; }
+.boost-name { color: var(--sub); font-weight: 300; }
+.boost-val  { font-family: var(--mono); font-size: 10px; color: var(--dim); flex-shrink: 0; }
+
+
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>shake builder</h1>
+  <span class="header-sub">toggle · adjust · track macros</span>
+</div>
+
+<div class="wrap">
+
+  <div class="totals-wrap">
+    <div class="totals">
+      <div class="macro-cell"><div class="macro-num" id="s-kcal">0</div><div class="macro-lbl">kcal</div></div>
+      <div class="macro-cell"><div class="macro-num" id="s-prot">0g</div><div class="macro-lbl">protein</div></div>
+      <div class="macro-cell"><div class="macro-num" id="s-carb">0g</div><div class="macro-lbl">carbs</div></div>
+      <div class="macro-cell"><div class="macro-num" id="s-fat">0g</div><div class="macro-lbl">fat</div></div>
+    </div>
+  </div>
+
+  <div class="lbl">Presets</div>
+  <div class="presets-grid" id="presets-grid"></div>
+
+  <div class="actions">
+    <button class="btn" onclick="clearAll()">Clear</button>
+    <button class="btn" onclick="resetToDefault()">Reset</button>
+  </div>
+
+  <div class="lbl">Ingredients</div>
+  <div class="cat-tabs-row">
+    <div class="cat-tabs" id="cat-tabs">
+      <button class="cat-tab active" onclick="filterCat('all',this)">All</button>
+      <button class="cat-tab" onclick="filterCat('base',this)">Base</button>
+      <button class="cat-tab" onclick="filterCat('protein',this)">Protein</button>
+      <button class="cat-tab" onclick="filterCat('carbs',this)">Carbs</button>
+      <button class="cat-tab" onclick="filterCat('fruit',this)">Fruit</button>
+      <button class="cat-tab" onclick="filterCat('fats',this)">Fats</button>
+      <button class="cat-tab" onclick="filterCat('extras',this)">Extras</button>
+    </div>
+    <button class="filter-used-btn" id="filter-used-btn" onclick="toggleUsedFilter()">
+      <span class="fbullet"></span>In use
+    </button>
+  </div>
+
+  <div id="ing-list"></div>
+
+  <div class="lbl" style="margin-top:28px">Calorie boosters</div>
+  <div class="boosters" id="boosters"></div>
+
+</div>
+
+<script>
+const ingredients = [
+  { id:'si_wholemilk',  cat:'base',    name:'Whole milk',                unit:'ml',    baseAmt:300, baseKcal:195, baseProt:10, baseCarb:14, baseFat:11 },
+  { id:'si_skimmilk',   cat:'base',    name:'Skimmed milk',              unit:'ml',    baseAmt:300, baseKcal:99,  baseProt:10, baseCarb:14, baseFat:1  },
+  { id:'si_oatmilk',    cat:'base',    name:'Oat milk',                  unit:'ml',    baseAmt:250, baseKcal:113, baseProt:3,  baseCarb:20, baseFat:2  },
+  { id:'si_almondmilk', cat:'base',    name:'Almond milk (unsweetened)', unit:'ml',    baseAmt:250, baseKcal:35,  baseProt:1,  baseCarb:2,  baseFat:3  },
+  { id:'si_coconutmilk',cat:'base',    name:'Coconut milk (light)',      unit:'ml',    baseAmt:200, baseKcal:92,  baseProt:1,  baseCarb:3,  baseFat:9  },
+  { id:'si_water',      cat:'base',    name:'Water',                     unit:'ml',    baseAmt:200, baseKcal:0,   baseProt:0,  baseCarb:0,  baseFat:0  },
+  { id:'si_whey',       cat:'protein', name:'Whey protein',              unit:'g',     baseAmt:30,  baseKcal:120, baseProt:24, baseCarb:3,  baseFat:2  },
+  { id:'si_casein',     cat:'protein', name:'Casein protein',            unit:'g',     baseAmt:30,  baseKcal:115, baseProt:24, baseCarb:4,  baseFat:1  },
+  { id:'si_plantprot',  cat:'protein', name:'Plant protein (pea/rice)',  unit:'g',     baseAmt:30,  baseKcal:110, baseProt:22, baseCarb:5,  baseFat:2  },
+  { id:'si_yogurt',     cat:'protein', name:'Greek yogurt 5%',           unit:'g',     baseAmt:150, baseKcal:150, baseProt:12, baseCarb:7,  baseFat:8  },
+  { id:'si_yogurt0',    cat:'protein', name:'Greek yogurt 0%',           unit:'g',     baseAmt:150, baseKcal:90,  baseProt:13, baseCarb:7,  baseFat:0  },
+  { id:'si_cottage',    cat:'protein', name:'Cottage cheese',            unit:'g',     baseAmt:100, baseKcal:98,  baseProt:11, baseCarb:4,  baseFat:4  },
+  { id:'si_quark',      cat:'protein', name:'Quark (low-fat)',           unit:'g',     baseAmt:100, baseKcal:72,  baseProt:12, baseCarb:4,  baseFat:1  },
+  { id:'si_silktofu',   cat:'protein', name:'Silken tofu',               unit:'g',     baseAmt:100, baseKcal:55,  baseProt:6,  baseCarb:2,  baseFat:3  },
+  { id:'si_oats',       cat:'carbs',   name:'Rolled oats',               unit:'g',     baseAmt:80,  baseKcal:300, baseProt:10, baseCarb:52, baseFat:5  },
+  { id:'si_banana',     cat:'carbs',   name:'Banana',                    unit:'g',     baseAmt:120, baseKcal:107, baseProt:1,  baseCarb:27, baseFat:0  },
+  { id:'si_dates',      cat:'carbs',   name:'Medjool dates',             unit:'pcs',   baseAmt:2,   baseKcal:140, baseProt:1,  baseCarb:37, baseFat:0  },
+  { id:'si_honey',      cat:'carbs',   name:'Honey',                     unit:'tsp',   baseAmt:1,   baseKcal:22,  baseProt:0,  baseCarb:6,  baseFat:0  },
+  { id:'si_maplsyp',    cat:'carbs',   name:'Maple syrup',               unit:'tsp',   baseAmt:1,   baseKcal:18,  baseProt:0,  baseCarb:5,  baseFat:0  },
+  { id:'si_sweetpot',   cat:'carbs',   name:'Sweet potato (cooked)',     unit:'g',     baseAmt:100, baseKcal:86,  baseProt:2,  baseCarb:20, baseFat:0  },
+  { id:'si_berries',    cat:'fruit',   name:'Frozen mixed berries',      unit:'g',     baseAmt:80,  baseKcal:45,  baseProt:1,  baseCarb:11, baseFat:0  },
+  { id:'si_mango',      cat:'fruit',   name:'Frozen mango',              unit:'g',     baseAmt:80,  baseKcal:52,  baseProt:1,  baseCarb:13, baseFat:0  },
+  { id:'si_strawb',     cat:'fruit',   name:'Strawberries',              unit:'g',     baseAmt:80,  baseKcal:26,  baseProt:1,  baseCarb:6,  baseFat:0  },
+  { id:'si_pineapple',  cat:'fruit',   name:'Pineapple chunks',          unit:'g',     baseAmt:80,  baseKcal:41,  baseProt:0,  baseCarb:11, baseFat:0  },
+  { id:'si_blueberry',  cat:'fruit',   name:'Blueberries',               unit:'g',     baseAmt:80,  baseKcal:46,  baseProt:1,  baseCarb:11, baseFat:0  },
+  { id:'si_cherry',     cat:'fruit',   name:'Tart cherries (frozen)',    unit:'g',     baseAmt:80,  baseKcal:50,  baseProt:1,  baseCarb:12, baseFat:0  },
+  { id:'si_spinach',    cat:'fruit',   name:'Baby spinach',              unit:'g',     baseAmt:30,  baseKcal:7,   baseProt:1,  baseCarb:1,  baseFat:0  },
+  { id:'si_kale',       cat:'fruit',   name:'Kale',                      unit:'g',     baseAmt:20,  baseKcal:10,  baseProt:1,  baseCarb:1,  baseFat:0  },
+  { id:'si_pb',         cat:'fats',    name:'Peanut butter',             unit:'tbsp',  baseAmt:1,   baseKcal:95,  baseProt:4,  baseCarb:3,  baseFat:8  },
+  { id:'si_almondb',    cat:'fats',    name:'Almond butter',             unit:'tbsp',  baseAmt:1,   baseKcal:100, baseProt:3,  baseCarb:3,  baseFat:9  },
+  { id:'si_avocado',    cat:'fats',    name:'Avocado (½)',               unit:'pcs',   baseAmt:1,   baseKcal:160, baseProt:2,  baseCarb:9,  baseFat:15 },
+  { id:'si_chia',       cat:'fats',    name:'Chia seeds',                unit:'g',     baseAmt:15,  baseKcal:72,  baseProt:3,  baseCarb:4,  baseFat:5  },
+  { id:'si_flax',       cat:'fats',    name:'Ground flaxseed',           unit:'g',     baseAmt:15,  baseKcal:81,  baseProt:3,  baseCarb:4,  baseFat:6  },
+  { id:'si_hemp',       cat:'fats',    name:'Hemp seeds',                unit:'g',     baseAmt:15,  baseKcal:86,  baseProt:5,  baseCarb:1,  baseFat:6  },
+  { id:'si_mctoi',      cat:'fats',    name:'MCT oil',                   unit:'tsp',   baseAmt:1,   baseKcal:45,  baseProt:0,  baseCarb:0,  baseFat:5  },
+  { id:'si_walnuts',    cat:'fats',    name:'Walnuts (crushed)',         unit:'g',     baseAmt:15,  baseKcal:98,  baseProt:2,  baseCarb:2,  baseFat:10 },
+  { id:'si_cocoa',      cat:'extras',  name:'Cocoa powder',              unit:'tsp',   baseAmt:1,   baseKcal:12,  baseProt:1,  baseCarb:2,  baseFat:1  },
+  { id:'si_cinnamon',   cat:'extras',  name:'Cinnamon',                  unit:'tsp',   baseAmt:1,   baseKcal:6,   baseProt:0,  baseCarb:2,  baseFat:0  },
+  { id:'si_matcha',     cat:'extras',  name:'Matcha powder',             unit:'tsp',   baseAmt:1,   baseKcal:5,   baseProt:1,  baseCarb:1,  baseFat:0  },
+  { id:'si_collagen',   cat:'extras',  name:'Collagen peptides',         unit:'g',     baseAmt:10,  baseKcal:35,  baseProt:9,  baseCarb:0,  baseFat:0  },
+  { id:'si_creatine',   cat:'extras',  name:'Creatine monohydrate',      unit:'g',     baseAmt:5,   baseKcal:0,   baseProt:0,  baseCarb:0,  baseFat:0  },
+  { id:'si_espresso',   cat:'extras',  name:'Espresso shot',             unit:'shots', baseAmt:1,   baseKcal:5,   baseProt:0,  baseCarb:1,  baseFat:0  },
+  { id:'si_vanilla',    cat:'extras',  name:'Vanilla extract',           unit:'tsp',   baseAmt:1,   baseKcal:12,  baseProt:0,  baseCarb:1,  baseFat:0  },
+  { id:'si_pb2',        cat:'extras',  name:'PB2 powder',                unit:'tbsp',  baseAmt:2,   baseKcal:45,  baseProt:5,  baseCarb:5,  baseFat:2  },
+];
+
+const defaultOn = ['si_whey','si_oats','si_banana','si_wholemilk','si_yogurt','si_pb','si_berries','si_spinach'];
+
+const presets = [
+  { name:'Mass Gainer',  ids:['si_wholemilk','si_whey','si_oats','si_banana','si_pb','si_yogurt','si_honey','si_chia'] },
+  { name:'Plant-Based',  ids:['si_oatmilk','si_plantprot','si_banana','si_mango','si_almondb','si_flax','si_dates'] },
+  { name:'Pre-Workout',  ids:['si_water','si_whey','si_banana','si_oats','si_honey','si_espresso','si_creatine'] },
+  { name:'Berry Lean',   ids:['si_skimmilk','si_whey','si_yogurt0','si_berries','si_blueberry','si_strawb','si_spinach'] },
+  { name:'High Fat',     ids:['si_almondmilk','si_casein','si_avocado','si_almondb','si_chia','si_hemp','si_mctoi'] },
+  { name:'Slow Release', ids:['si_skimmilk','si_casein','si_yogurt0','si_berries','si_chia','si_cinnamon'] },
+];
+
+const boosters = [
+  { name:'Extra PB (2 tbsp)',   val:'+190 kcal / 8g' },
+  { name:'Swap to whole milk',  val:'+70 kcal' },
+  { name:'Add avocado (½)',     val:'+160 kcal' },
+  { name:'Medjool dates (2)',   val:'+140 kcal' },
+  { name:'MCT oil (1 tsp)',     val:'+45 kcal' },
+  { name:'Extra whey scoop',    val:'+120 kcal / 24g' },
+  { name:'Hemp seeds (2 tbsp)', val:'+115 kcal / 6g' },
+  { name:'Oats +40g',          val:'+150 kcal' },
+];
+
+// STATE
+let state = { toggles:{}, amounts:{} };
+try { const d=localStorage.getItem('sb3'); if(d){const p=JSON.parse(d);state.toggles=p.toggles||{};state.amounts=p.amounts||{};} } catch(e){}
+ingredients.forEach(i => {
+  if (state.toggles[i.id]===undefined) state.toggles[i.id]=defaultOn.includes(i.id);
+  if (state.amounts[i.id]===undefined) state.amounts[i.id]=i.baseAmt;
+});
+function save(){try{localStorage.setItem('sb3',JSON.stringify(state));}catch(e){}}
+
+let currentCat='all';
+let showUsedOnly=false;
+let activePreset=null;
+let searchQuery='';
+
+const catOrder  = ['base','protein','carbs','fruit','fats','extras'];
+const catLabels = {base:'Base liquid',protein:'Protein',carbs:'Carbs & sweeteners',fruit:'Fruit & greens',fats:'Fats',extras:'Extras'};
+
+function filterCat(cat,el){
+  currentCat=cat;
+  showUsedOnly=false;
+  document.querySelectorAll('.cat-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('filter-used-btn').classList.remove('active');
+  renderList();
+}
+
+function toggleUsedFilter(){
+  showUsedOnly=!showUsedOnly;
+  const btn=document.getElementById('filter-used-btn');
+  btn.classList.toggle('active',showUsedOnly);
+  if(showUsedOnly){
+    document.querySelectorAll('.cat-tab').forEach(t=>t.classList.remove('active'));
+    currentCat='all';
+  } else {
+    document.querySelector('.cat-tab').classList.add('active');
+    activePreset=null;
+    document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  }
+  renderList();
+}
+
+function setUsedFilter(on){
+  showUsedOnly=on;
+  document.getElementById('filter-used-btn').classList.toggle('active',on);
+  if(on){
+    document.querySelectorAll('.cat-tab').forEach(t=>t.classList.remove('active'));
+    currentCat='all';
+  } else {
+    document.querySelector('.cat-tab').classList.add('active');
+  }
+}
+
+function onSearch(val){
+  searchQuery = val.trim().toLowerCase();
+  document.getElementById('search-clear').classList.toggle('visible', searchQuery.length > 0);
+  // searching overrides cat/used filters visually but keeps them in state
+  renderList();
+}
+function clearSearch(){
+  searchQuery='';
+  document.getElementById('search-input').value='';
+  document.getElementById('search-clear').classList.remove('visible');
+  renderList();
+}
+
+function renderList(){
+  let list = currentCat==='all' ? ingredients : ingredients.filter(i=>i.cat===currentCat);
+  if(showUsedOnly) list = ingredients.filter(i=>state.toggles[i.id]);
+  if(searchQuery) list = ingredients.filter(i=>i.name.toLowerCase().includes(searchQuery));
+  let html=`<div class="ing-panel">
+    <div class="ing-search-wrap">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input id="search-input" type="search" placeholder="Search ingredients…" oninput="onSearch(this.value)" autocomplete="off" autocorrect="off" spellcheck="false" value="${searchQuery}">
+      <button class="search-clear${searchQuery ? ' visible' : ''}" id="search-clear" onclick="clearSearch()">×</button>
+    </div>
+    <div class="col-head"><span class="ch-name">Ingredient</span><span class="ch-kcal">kcal</span><span class="ch-prot">prot</span><span class="ch-tog"></span></div>`;
+  const grouped = !searchQuery && (currentCat==='all' || showUsedOnly);
+  if(grouped){
+    catOrder.forEach(cat=>{
+      const grp=list.filter(i=>i.cat===cat);
+      if(!grp.length)return;
+      html+=`<div class="grp-lbl">${catLabels[cat]}</div>`;
+      grp.forEach(i=>html+=rowHTML(i));
+    });
+  } else {
+    list.forEach(i=>html+=rowHTML(i));
+  }
+  if(list.length===0) html+=`<div style="padding:16px 14px;font-size:12px;color:var(--dim)">No ingredients selected.</div>`;
+  html+='</div>';
+  document.getElementById('ing-list').innerHTML=html;
+  updateTotals();
+}
+
+function rowHTML(ing){
+  const on=state.toggles[ing.id];
+  const amt=state.amounts[ing.id];
+  const scale=amt/ing.baseAmt;
+  const kcal=Math.round(ing.baseKcal*scale);
+  const prot=Math.round(ing.baseProt*scale);
+  const step=['tsp','tbsp','shots','pcs'].includes(ing.unit)?0.5:10;
+  return `<div class="ing-row${on?'':' off'}" id="row-${ing.id}">
+    <div class="ing-info">
+      <div class="ing-name">${ing.name}</div>
+      <div class="ing-amt">
+        <input type="number" inputmode="decimal" id="amt-${ing.id}" value="${amt}" min="0" step="${step}"
+          ${on?'':'disabled'}
+          onchange="changeAmt('${ing.id}',this.value)"
+          onclick="event.stopPropagation()">
+        <span class="ing-unit">${ing.unit}</span>
+      </div>
+    </div>
+    <div class="ing-stats">
+      <span class="ing-kcal" id="kcal-${ing.id}">${kcal}</span>
+      <span class="ing-prot" id="prot-${ing.id}">${prot}g</span>
+    </div>
+    <button class="tog${on?' on':''}" id="tog-${ing.id}" onclick="toggleIng('${ing.id}')"></button>
+  </div>`;
+}
+
+function toggleIng(id){
+  state.toggles[id]=!state.toggles[id];
+  save();
+  const on=state.toggles[id];
+  const r=document.getElementById('row-'+id);
+  const t=document.getElementById('tog-'+id);
+  const n=document.getElementById('amt-'+id);
+  if(r)r.classList.toggle('off',!on);
+  if(t)t.classList.toggle('on',on);
+  if(n)n.disabled=!on;
+  updateTotals();
+}
+
+function changeAmt(id,val){
+  const n=parseFloat(val);
+  if(isNaN(n)||n<0)return;
+  state.amounts[id]=n;
+  save();
+  const ing=ingredients.find(i=>i.id===id);
+  if(!ing)return;
+  const s=n/ing.baseAmt;
+  const ke=document.getElementById('kcal-'+id);
+  const pe=document.getElementById('prot-'+id);
+  if(ke)ke.textContent=Math.round(ing.baseKcal*s);
+  if(pe)pe.textContent=Math.round(ing.baseProt*s)+'g';
+  updateTotals();
+}
+
+function updateTotals(){
+  let kcal=0,prot=0,carb=0,fat=0;
+  ingredients.forEach(i=>{
+    if(!state.toggles[i.id])return;
+    const s=(state.amounts[i.id]||i.baseAmt)/i.baseAmt;
+    kcal+=i.baseKcal*s;prot+=i.baseProt*s;carb+=i.baseCarb*s;fat+=i.baseFat*s;
+  });
+  kcal=Math.round(kcal);prot=Math.round(prot);carb=Math.round(carb);fat=Math.round(fat);
+  document.getElementById('s-kcal').textContent=kcal;
+  document.getElementById('s-prot').textContent=prot+'g';
+  document.getElementById('s-carb').textContent=carb+'g';
+  document.getElementById('s-fat').textContent=fat+'g';
+
+  const pk=prot*4,ck=carb*4,fk=fat*9,tot=pk+ck+fk||1;
+  const pp=Math.round(pk/tot*100),cp=Math.round(ck/tot*100),fp=Math.round(fk/tot*100);
+}
+
+function clearAll(){
+  ingredients.forEach(i=>state.toggles[i.id]=false);
+  save();
+  activePreset=null;
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  setUsedFilter(false);
+  renderList();
+}
+function resetToDefault(){
+  ingredients.forEach(i=>{state.toggles[i.id]=defaultOn.includes(i.id);state.amounts[i.id]=i.baseAmt;});
+  save();
+  activePreset=null;
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  renderList();
+}
+function applyPreset(ids,idx){
+  ingredients.forEach(i=>{state.toggles[i.id]=ids.includes(i.id);state.amounts[i.id]=i.baseAmt;});
+  save();
+  activePreset=idx;
+  document.querySelectorAll('.preset-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+  setUsedFilter(true);
+  renderList();
+}
+
+function calcStats(ids){let k=0,p=0;ids.forEach(id=>{const i=ingredients.find(x=>x.id===id);if(i){k+=i.baseKcal;p+=i.baseProt;}});return `${Math.round(k)} · ${Math.round(p)}g`;}
+
+document.getElementById('presets-grid').innerHTML=presets.map((p,i)=>
+  `<button class="preset-btn" onclick='applyPreset(${JSON.stringify(p.ids)},${i})'>
+    <span class="pname">${p.name}</span>
+    <span class="pstat">${calcStats(p.ids)}</span>
+  </button>`).join('');
+
+document.getElementById('boosters').innerHTML=boosters.map(b=>
+  `<div class="boost-row"><span class="boost-name">${b.name}</span><span class="boost-val">${b.val}</span></div>`).join('');
+
+renderList();
+</script>
+</body>
+</html>
